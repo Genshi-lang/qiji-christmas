@@ -12,21 +12,73 @@ let stage = null;
 let frame = null;
 let video = null;
 let tipEl = null;
+let barEl = null;
 
 let running = false;
 let finished = false;
 let duration = 0;
+let sourcePromise = null;
+
+/**
+ * 视频源分两种：
+ *  - 仓库里放得下 mp4 时直接引用，支持边下边播；
+ *  - 静态托管不方便传二进制时，退到 .mp4.b64：把 base64 文本还原成 Blob 再喂给 <video>。
+ */
+function loadSource() {
+    if (sourcePromise) return sourcePromise;
+
+    sourcePromise = (async () => {
+        if (!video) return;
+
+        try {
+            const head = await fetch('./assets/qiji-christmas.mp4', { method: 'HEAD', cache: 'no-store' });
+            const type = (head.headers.get('content-type') || '').toLowerCase();
+            // 404 页面常常也是 200 + text/html，必须看 content-type 才靠得住
+            if (head.ok && !type.includes('text/html')) {
+                video.src = './assets/qiji-christmas.mp4';
+                return;
+            }
+        } catch (err) {
+            /* 继续走 base64 兜底 */
+        }
+
+        try {
+            const res = await fetch('./assets/qiji-christmas.mp4.b64', { cache: 'force-cache' });
+            if (!res.ok) throw new Error('b64 ' + res.status);
+            const b64 = (await res.text()).trim();
+            const bin = atob(b64);
+            const buf = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i += 1) buf[i] = bin.charCodeAt(i);
+            video.src = URL.createObjectURL(new Blob([buf], { type: 'video/mp4' }));
+        } catch (err) {
+            setTip('视频加载失败，轻触屏幕回到圣诞树');
+            finished = true;
+            if (stage) stage.dataset.finished = '1';
+        }
+    })();
+
+    return sourcePromise;
+}
 
 export function initSlideshow() {
     stage = document.getElementById('photo-stage');
     frame = document.getElementById('photo-stage-frame');
     video = document.getElementById('photo-stage-video');
     tipEl = document.getElementById('photo-stage-tip');
+    barEl = document.getElementById('photo-stage-bar');
 
     if (!video) return;
 
     video.addEventListener('loadedmetadata', () => {
         duration = Number.isFinite(video.duration) ? video.duration : 0;
+    });
+
+    // 金框下面的细进度条，播到哪儿一目了然
+    video.addEventListener('timeupdate', () => {
+        if (!barEl) return;
+        const total = duration || video.duration || 0;
+        const pct = total > 0 ? Math.min(100, (video.currentTime / total) * 100) : 0;
+        barEl.style.width = pct.toFixed(1) + '%';
     });
 
     video.addEventListener('ended', () => {
@@ -52,7 +104,7 @@ export function isSlideshowRunning() {
 }
 
 /** 炸开时调用：视频从 0 开始播。 */
-export function startSlideshow() {
+export async function startSlideshow() {
     if (!stage) return;
 
     running = true;
@@ -61,8 +113,13 @@ export function startSlideshow() {
     stage.classList.remove('is-fading', 'is-nudge');
     stage.dataset.finished = '0';
     setTip('视频播放中 · 播完轻触屏幕回到圣诞树');
+    if (barEl) barEl.style.width = '0%';
 
     if (!video) return;
+
+    // 第一次炸开时按需把视频源准备好（本地 mp4 或 base64 兜底）
+    await loadSource();
+    if (!video.src) return;
 
     try {
         video.currentTime = 0;
@@ -91,6 +148,7 @@ export function stopSlideshow() {
         stage.dataset.finished = '0';
     }
     if (!video) return;
+    if (barEl) barEl.style.width = '0%';
     try {
         video.pause();
         video.currentTime = 0;

@@ -6,10 +6,10 @@
  * 这是中低端设备能跑满帧的关键。
  */
 import * as THREE from 'three';
-import { CONFIG, STATE } from './config.js?v=20261217g';
-import { mainGroup, camera, clock } from './scene.js?v=20261217g';
-import { Particle, particleSystem, registerInstancedMesh } from './particle.js?v=20261217g';
-import { createCaneTexture } from './utils.js?v=20261217g';
+import { CONFIG, STATE } from './config.js?v=20261217j';
+import { mainGroup, camera, clock } from './scene.js?v=20261217j';
+import { Particle, particleSystem, registerInstancedMesh } from './particle.js?v=20261217j';
+import { createCaneTexture } from './utils.js?v=20261217j';
 
 let star = null;
 /** 星星的显示比例：聚成树时 1，炸开后收缩到 0（缩放比改透明度更可靠，不受材质编译影响）。 */
