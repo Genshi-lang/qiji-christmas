@@ -14,7 +14,7 @@
     <meta name="twitter:card" content="summary_large_image">
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
-    <link rel="stylesheet" href="css/style.css?v=20261217f">
+    <link rel="stylesheet" href="css/style.css?v=20261217g">
 
     <script type="importmap">
     {
@@ -43,12 +43,6 @@
         </header>
 
         <div class="controls-wrapper">
-            <div class="btn-group">
-                <label class="upload-btn">
-                    选择照片
-                    <input type="file" id="file-input" multiple accept="image/*">
-                </label>
-            </div>
             <p class="hint-text">
                 轻触屏幕 · 粒子炸开<br>
                 拖拽旋转 · H 隐藏界面
@@ -64,11 +58,12 @@
                 </div>
                 <div class="photo-stage" id="photo-stage">
                     <div class="photo-stage__frame" id="photo-stage-frame">
-                        <img id="photo-stage-img" alt="琦迹街舞 圣诞照片" hidden>
-                        <div class="photo-stage__card" id="photo-stage-card">
-                            <span class="photo-stage__snow">❄</span>
-                            <span class="photo-stage__cap">琦迹街舞 · 圣诞快乐</span>
-                        </div>
+                        <video id="photo-stage-video"
+                               src="./assets/qiji-christmas.mp4"
+                               poster="./assets/poster.jpg"
+                               playsinline
+                               webkit-playsinline
+                               preload="auto"></video>
                     </div>
                     <p class="photo-stage__tip" id="photo-stage-tip"></p>
                 </div>
@@ -85,6 +80,6 @@
         </div>
     </div>
 
-    <script type="module" src="js/main.js?v=20261217f"></script>
+    <script type="module" src="js/main.js?v=20261217g"></script>
 </body>
 </html>

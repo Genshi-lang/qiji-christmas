@@ -1,13 +1,11 @@
 /**
- * 界面：选择照片按钮、快捷键、加载遮罩。
- * （保存视频和玩法弹窗已按需求去掉，页面只留「选择照片」一个按钮。）
+ * 界面：快捷键、加载遮罩。
+ * （「选择照片」按钮已按需求删掉，页面只靠轻触屏幕交互。）
  */
-import { STATE } from './config.js?v=20261217f';
-import { handleImageUpload } from './photos.js?v=20261217f';
-import { isDemoMode } from './demo.js?v=20261217f';
+import { STATE } from './config.js?v=20261217g';
+import { isDemoMode } from './demo.js?v=20261217g';
 
 export function initUI() {
-    document.getElementById('file-input').addEventListener('change', handleImageUpload);
     window.addEventListener('keydown', onKeyDown);
 }
 

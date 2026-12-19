@@ -1,44 +1,48 @@
 /**
- * 炸开时中间区域的照片轮播。
+ * 炸开时中间区域播放的圣诞视频。
  *
- * 为什么不用 3D 里的照片：那些照片会跟着粒子一起乱飞、还会被粒子挡在前面，
- * 用户反馈"根本看不到照片"。所以展示环节交给 DOM —— 固定居中、金框、淡入淡出，
- * 一张一张过，永远在标题和祝福之间的空档里，粒子再多也挡不住。
+ * 原来这里是照片轮播，现在改成一条完整视频：点一下屏幕，粒子炸开的同时
+ * 视频在金框里开始播（从第 0 秒开始，带声音，用户点击本身就是播放手势）。
  *
- * 另外这里管一个体验规则：一轮照片没放完之前，点击屏幕不会把星云收回成树，
- * 免得用户刚看到第二张就被打断。
+ * 仍然保留那条体验规则：视频没播完时点屏幕不会把星云收回成树，
+ * 只轻轻抖一下提示「还在播放」；播完后再点才收拢。
  */
-import { gallerySources } from './photos.js?v=20261217f';
-
-/** 每张停留时长（ms）。 */
-const HOLD = 2600;
-/** 换图时的淡出淡入时长（ms）。 */
-const FADE = 620;
-/** 没有照片时，占位卡停留多久算"放完一轮"。 */
-const PLACEHOLDER_HOLD = 3200;
 
 let stage = null;
 let frame = null;
-let imgEl = null;
-let cardEl = null;
+let video = null;
 let tipEl = null;
 
-let order = [];
-let cursor = 0;
-let timer = null;
 let running = false;
 let finished = false;
-let usingPlaceholder = true;
+let duration = 0;
 
 export function initSlideshow() {
     stage = document.getElementById('photo-stage');
     frame = document.getElementById('photo-stage-frame');
-    imgEl = document.getElementById('photo-stage-img');
-    cardEl = document.getElementById('photo-stage-card');
+    video = document.getElementById('photo-stage-video');
     tipEl = document.getElementById('photo-stage-tip');
+
+    if (!video) return;
+
+    video.addEventListener('loadedmetadata', () => {
+        duration = Number.isFinite(video.duration) ? video.duration : 0;
+    });
+
+    video.addEventListener('ended', () => {
+        finished = true;
+        if (stage) stage.dataset.finished = '1';
+        setTip('轻触屏幕，让粒子重新聚成圣诞树');
+    });
+
+    video.addEventListener('error', () => {
+        setTip('视频加载失败，轻触屏幕回到圣诞树');
+        finished = true;
+        if (stage) stage.dataset.finished = '1';
+    });
 }
 
-/** 一轮照片是否已经放完（没放完时不允许收拢成树）。 */
+/** 视频是否已经播完（没播完时不允许收拢成树）。 */
 export function isSlideshowFinished() {
     return finished;
 }
@@ -47,102 +51,75 @@ export function isSlideshowRunning() {
     return running;
 }
 
-/** 开始新一轮：洗牌、立刻显示第一张。 */
+/** 炸开时调用：视频从 0 开始播。 */
 export function startSlideshow() {
     if (!stage) return;
 
     running = true;
     finished = false;
-    cursor = 0;
-
-    const sources = gallerySources();
-    usingPlaceholder = sources.length === 0;
-    order = shuffle(sources);
-
-    // 占位卡没有图，直接把图藏起来
-    imgEl.hidden = usingPlaceholder;
-    cardEl.hidden = !usingPlaceholder;
-
     stage.classList.add('is-on');
-    stage.classList.remove('is-fading');
+    stage.classList.remove('is-fading', 'is-nudge');
     stage.dataset.finished = '0';
-    stage.dataset.total = String(order.length);
+    setTip('视频播放中 · 播完轻触屏幕回到圣诞树');
 
-    if (usingPlaceholder) {
-        setTip('还没有照片，点「选择照片」把你的照片放进来');
-        // 占位卡也算一轮，但时间短一点，避免用户被卡住太久
-        timer = setTimeout(() => {
-            finished = true;
-            setTip('轻触屏幕，让粒子重新聚成圣诞树');
-        }, PLACEHOLDER_HOLD);
-        return;
+    if (!video) return;
+
+    try {
+        video.currentTime = 0;
+    } catch (err) {
+        /* 元数据还没到手时设置 currentTime 会抛错，忽略即可 */
     }
-
-    showCurrent(0);
-    setTip('照片播放中 · 放完后轻触屏幕回到圣诞树');
-
-    const advance = () => {
-        if (cursor + 1 >= order.length) {
-            finished = true;
-            stage.dataset.finished = '1';
-            setTip('轻触屏幕，让粒子重新聚成圣诞树');
-            return;
-        }
-        cursor += 1;
-        showCurrent(cursor);
-        timer = setTimeout(advance, HOLD);
-    };
-    timer = setTimeout(advance, HOLD);
+    video.muted = false;
+    const playing = video.play();
+    if (playing && typeof playing.catch === 'function') {
+        playing.catch(() => {
+            // 浏览器拦了有声自动播放：退一步先静音播，总比不播好
+            video.muted = true;
+            video.play().catch(() => {
+                setTip('轻触屏幕，让视频开始播放');
+            });
+        });
+    }
 }
 
-/** 收拢时调用：停掉计时器并淡出。 */
+/** 收拢时调用：暂停并回到开头，下次炸开还是从头播。 */
 export function stopSlideshow() {
     running = false;
     finished = false;
-    clearTimeout(timer);
-    timer = null;
-    if (!stage) return;
-    stage.classList.remove('is-on', 'is-fading');
+    if (stage) {
+        stage.classList.remove('is-on', 'is-fading', 'is-nudge');
+        stage.dataset.finished = '0';
+    }
+    if (!video) return;
+    try {
+        video.pause();
+        video.currentTime = 0;
+    } catch (err) {
+        /* 忽略：视频还没拿到元数据 */
+    }
 }
 
-/** 播放中被点了屏幕：轻轻提一句，别让人以为是点坏了。 */
+/** 播放中又被点了屏幕：抖一下 + 提示，别让人以为是点坏了。 */
 export function nudgeSlideshow() {
     if (!stage || !running || finished) return;
+
     stage.classList.remove('is-nudge');
-    // 强制重排，让下一次添加能重新触发动画
-    void stage.offsetWidth;
+    void stage.offsetWidth; // 强制重排，让动画能重新触发
     stage.classList.add('is-nudge');
     setTimeout(() => stage.classList.remove('is-nudge'), 600);
-}
 
-function showCurrent(index) {
-    const src = order[index];
-    if (!src) return;
-
-    // 先淡出旧图，半程时换 src 再淡入，切换不会「啪」地跳一下
-    stage.classList.add('is-fading');
-    setTimeout(() => {
-        imgEl.src = src;
-        const done = () => stage.classList.remove('is-fading');
-        if (imgEl.complete) {
-            requestAnimationFrame(done);
-        } else {
-            imgEl.onload = done;
-            imgEl.onerror = done;
-        }
-    }, FADE * 0.45);
+    // 如果之前被浏览器拦了播放，这一下点击也算手势，再试一次
+    if (video && video.paused && !finished) {
+        video.play().catch(() => {});
+    }
 }
 
 function setTip(text) {
     if (tipEl) tipEl.textContent = text;
+    if (frame) frame.dataset.tip = text;
 }
 
-/** Fisher–Yates：每轮顺序都不一样，但一轮之内不重复。 */
-function shuffle(list) {
-    const arr = list.slice();
-    for (let i = arr.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
+// 调试用：暴露总时长，方便在控制台核对
+export function getSlideshowDuration() {
+    return duration;
 }

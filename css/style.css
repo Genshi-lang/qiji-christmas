@@ -414,6 +414,18 @@ input[type='file'] {
     border-radius: 2px;
 }
 
+/* 中间的圣诞视频：4:3 竖屏手机也放得下，金框里满幅铺满 */
+.photo-stage__frame video {
+    display: block;
+    width: min(80vw, 460px);
+    max-height: 46vh;
+    aspect-ratio: 4 / 3;
+    height: auto;
+    object-fit: cover;
+    background: #050d1a;
+    border-radius: 2px;
+}
+
 .photo-stage__card {
     width: min(64vw, 420px);
     height: min(38vh, 320px);

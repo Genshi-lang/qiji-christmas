@@ -5,8 +5,8 @@
  * 用一份 Points + AdditiveBlending 搞定，几百颗火星只有一个 draw call。
  */
 import * as THREE from 'three';
-import { scene } from './scene.js?v=20261217f';
-import { createSparkTexture } from './utils.js?v=20261217f';
+import { scene } from './scene.js?v=20261217g';
+import { createSparkTexture } from './utils.js?v=20261217g';
 
 const COUNT = 300;
 const CENTER = new THREE.Vector3(0, 2, 0);
