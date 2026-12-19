@@ -26,6 +26,7 @@ let duration = 0;
 let sourcePromise = null;
 let wantPlay = false;
 let stallTimer = 0;
+let watchTimer = 0;
 
 /** 本地/局域网直接用同源文件（最快）；公网优先走 CDN，失败再回落到同源。 */
 function isLocalHost() {
@@ -33,10 +34,12 @@ function isLocalHost() {
     return h === 'localhost' || h === '127.0.0.1' || h === '' || /^192\.168\.|^10\.|^172\.(1[6-9]|2\d|3[01])\./.test(h);
 }
 
+let usingCdn = false;
+
 function loadSource() {
     if (sourcePromise) return sourcePromise;
 
-    sourcePromise = (async () => {
+    sourcePromise = Promise.resolve().then(() => {
         if (!video) return;
 
         if (isLocalHost()) {
@@ -45,20 +48,25 @@ function loadSource() {
             return;
         }
 
-        // 先用 HEAD 探一下 CDN，探不通就别让用户干等
-        try {
-            const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), 3500);
-            const res = await fetch(CDN_SRC, { method: 'HEAD', signal: ctrl.signal });
-            clearTimeout(timer);
-            video.src = res.ok ? CDN_SRC : LOCAL_SRC;
-        } catch (err) {
-            video.src = LOCAL_SRC;
-        }
+        // 公网直接挂 CDN 地址：能播就不折腾，播不了（被墙/超时）再换回同源
+        usingCdn = true;
+        video.src = CDN_SRC;
         video.load();
-    })();
+    });
 
     return sourcePromise;
+}
+
+/** CDN 拉不动时的退路：换回 GitHub Pages 同源文件再试一次。 */
+function fallbackToLocal() {
+    if (!video || !usingCdn) return;
+    usingCdn = false;
+    video.src = LOCAL_SRC;
+    video.load();
+    if (running && !finished) {
+        setTip('正在换一条线路加载视频…');
+        wantPlay = true;
+    }
 }
 
 export function initSlideshow() {
@@ -76,10 +84,17 @@ export function initSlideshow() {
 
     // 金框下面的细进度条，播到哪儿一目了然
     video.addEventListener('timeupdate', () => {
-        if (!barEl) return;
-        const total = duration || video.duration || 0;
-        const pct = total > 0 ? Math.min(100, (video.currentTime / total) * 100) : 0;
-        barEl.style.width = pct.toFixed(1) + '%';
+        if (barEl) {
+            const total = duration || video.duration || 0;
+            const pct = total > 0 ? Math.min(100, (video.currentTime / total) * 100) : 0;
+            barEl.style.width = pct.toFixed(1) + '%';
+        }
+        // 画面在走就说明没卡了，文案自动复位，别让「缓冲中」一直挂着
+        if (running && !finished && video.currentTime > 0.2 && !video.paused) {
+            if (tipEl && tipEl.textContent.indexOf('视频播放中') !== 0) {
+                setTip('视频播放中 · 播完轻触屏幕回到圣诞树');
+            }
+        }
     });
 
     // 下载/缓冲期间告诉用户在下东西，别让金框干黑着
@@ -122,6 +137,10 @@ export function initSlideshow() {
     });
 
     video.addEventListener('error', () => {
+        if (usingCdn) {
+            fallbackToLocal();
+            return;
+        }
         setTip('视频加载失败，轻触屏幕回到圣诞树');
         finished = true;
         if (stage) stage.dataset.finished = '1';
@@ -165,6 +184,13 @@ export async function startSlideshow() {
     }
     video.muted = false;
     playNow();
+
+    // 兜底看门狗：6 秒还起不来（CDN 太慢/卡住），就换同源再试
+    clearTimeout(watchTimer);
+    watchTimer = setTimeout(() => {
+        if (!running || finished) return;
+        if (video.readyState < 3 && usingCdn) fallbackToLocal();
+    }, 6000);
 }
 
 function playNow() {
