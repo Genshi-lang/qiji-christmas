@@ -9,8 +9,9 @@
  *  2. 网络慢时金框下会显示「视频加载中 xx%」，并且数据一到就自动起播，不会一直是黑框。
  */
 
-/** 公网用 jsDelivr 拉同一个仓库里的视频：国内比 GitHub Pages 快，而且支持分片。 */
-const CDN_SRC = 'https://cdn.jsdelivr.net/gh/Genshi-lang/qiji-christmas@main/assets/qiji-christmas.mp4';
+/** 公网用 jsDelivr 拉同一个仓库里的视频：国内比 GitHub Pages 快，而且支持分片。
+ *  用提交号固定版本（不用 @main），否则 jsDelivr 会长时间命中旧的 10MB 缓存。 */
+const CDN_SRC = 'https://cdn.jsdelivr.net/gh/Genshi-lang/qiji-christmas@67b212c/assets/qiji-christmas.mp4';
 const LOCAL_SRC = './assets/qiji-christmas.mp4';
 
 let stage = null;
