@@ -20,41 +20,16 @@ let duration = 0;
 let sourcePromise = null;
 
 /**
- * 视频源分两种：
- *  - 仓库里放得下 mp4 时直接引用，支持边下边播；
- *  - 静态托管不方便传二进制时，退到 .mp4.b64：把 base64 文本还原成 Blob 再喂给 <video>。
+ * 把视频挂上去（只在第一次炸开时做）。
+ * 视频约 4.9MB，边下边播，所以先给 src 再播，用户在下载过程中已经能看到封面。
  */
 function loadSource() {
     if (sourcePromise) return sourcePromise;
 
     sourcePromise = (async () => {
         if (!video) return;
-
-        try {
-            const head = await fetch('./assets/qiji-christmas.mp4', { method: 'HEAD', cache: 'no-store' });
-            const type = (head.headers.get('content-type') || '').toLowerCase();
-            // 404 页面常常也是 200 + text/html，必须看 content-type 才靠得住
-            if (head.ok && !type.includes('text/html')) {
-                video.src = './assets/qiji-christmas.mp4';
-                return;
-            }
-        } catch (err) {
-            /* 继续走 base64 兜底 */
-        }
-
-        try {
-            const res = await fetch('./assets/qiji-christmas.mp4.b64', { cache: 'force-cache' });
-            if (!res.ok) throw new Error('b64 ' + res.status);
-            const b64 = (await res.text()).trim();
-            const bin = atob(b64);
-            const buf = new Uint8Array(bin.length);
-            for (let i = 0; i < bin.length; i += 1) buf[i] = bin.charCodeAt(i);
-            video.src = URL.createObjectURL(new Blob([buf], { type: 'video/mp4' }));
-        } catch (err) {
-            setTip('视频加载失败，轻触屏幕回到圣诞树');
-            finished = true;
-            if (stage) stage.dataset.finished = '1';
-        }
+        video.src = './assets/qiji-christmas.mp4';
+        video.load();
     })();
 
     return sourcePromise;
@@ -85,6 +60,13 @@ export function initSlideshow() {
         finished = true;
         if (stage) stage.dataset.finished = '1';
         setTip('轻触屏幕，让粒子重新聚成圣诞树');
+        // 停在最后一帧：有些浏览器 ended 后会把画面刷黑，回退一点点更稳
+        try {
+            const total = video.duration || duration;
+            if (total > 0) video.currentTime = Math.max(0, total - 0.05);
+        } catch (err) {
+            /* 忽略 */
+        }
     });
 
     video.addEventListener('error', () => {

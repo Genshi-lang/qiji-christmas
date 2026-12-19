@@ -4,24 +4,24 @@
  * 点击交互全部走 pointer 事件，手机和电脑同一套逻辑；
  * 判断「轻触」还是「拖拽」靠按下到抬起的位移与时长，拖拽旋转不会误触。
  */
-import { CONFIG, STATE, applyQuality } from './config.js?v=20261217j';
-import { initScene, composer, controls, mainGroup, clock } from './scene.js?v=20261217j';
-import { createTree, createDust, updateStar } from './tree.js?v=20261217j';
-import { createSnow, updateSnow } from './snow.js?v=20261217j';
-import { initPhotos, loadInitialPhotos } from './photos.js?v=20261217j';
-import { updateParticles, reseedScatter, particleSystem } from './particle.js?v=20261217j';
-import { initUI, hideLoader } from './ui.js?v=20261217j';
-import { initDemo, updateDemo } from './demo.js?v=20261217j';
-import { initSparkBurst, triggerSparkBurst, updateSparkBurst } from './sparkburst.js?v=20261217j';
-import { initBurstEffect, spawnBurst } from './burst.js?v=20261217j';
-import { initGreeting, showGreeting, hideGreeting, isGreetingVisible } from './greeting.js?v=20261217j';
+import { CONFIG, STATE, applyQuality } from './config.js?v=20261217k';
+import { initScene, composer, controls, mainGroup, clock } from './scene.js?v=20261217k';
+import { createTree, createDust, updateStar } from './tree.js?v=20261217k';
+import { createSnow, updateSnow } from './snow.js?v=20261217k';
+import { initPhotos, loadInitialPhotos } from './photos.js?v=20261217k';
+import { updateParticles, reseedScatter, particleSystem } from './particle.js?v=20261217k';
+import { initUI, hideLoader } from './ui.js?v=20261217k';
+import { initDemo, updateDemo } from './demo.js?v=20261217k';
+import { initSparkBurst, triggerSparkBurst, updateSparkBurst } from './sparkburst.js?v=20261217k';
+import { initBurstEffect, spawnBurst } from './burst.js?v=20261217k';
+import { initGreeting, showGreeting, hideGreeting, isGreetingVisible } from './greeting.js?v=20261217k';
 import {
     initSlideshow,
     startSlideshow,
     stopSlideshow,
     isSlideshowFinished,
     nudgeSlideshow,
-} from './slideshow.js?v=20261217j';
+} from './slideshow.js?v=20261217k';
 
 /** 按下到抬起超过这个位移（px）就当成拖拽，不触发炸开。 */
 const TAP_MOVE_LIMIT = 14;
