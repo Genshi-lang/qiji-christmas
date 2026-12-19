@@ -1,12 +1,17 @@
 /**
  * 炸开时中间区域播放的圣诞视频。
  *
- * 原来这里是照片轮播，现在改成一条完整视频：点一下屏幕，粒子炸开的同时
- * 视频在金框里开始播（从第 0 秒开始，带声音，用户点击本身就是播放手势）。
+ * 交互：点一下屏幕 → 粒子炸开的同时视频在金框里从头播（带声音，点击本身就是播放手势）。
+ * 规则：视频没播完时点屏幕不会把星云收回成树，只轻轻抖一下；播完后再点才收拢。
  *
- * 仍然保留那条体验规则：视频没播完时点屏幕不会把星云收回成树，
- * 只轻轻抖一下提示「还在播放」；播完后再点才收拢。
+ * 视频 960×720、约 4.6MB：在这个金框尺寸下看着清楚，加载也快。为了"点下去就有画面"做了两件事：
+ *  1. 页面一打开就在后台静默下载，用户看树的这几秒足够把它拉下来；
+ *  2. 网络慢时金框下会显示「视频加载中 xx%」，并且数据一到就自动起播，不会一直是黑框。
  */
+
+/** 公网用 jsDelivr 拉同一个仓库里的视频：国内比 GitHub Pages 快，而且支持分片。 */
+const CDN_SRC = 'https://cdn.jsdelivr.net/gh/Genshi-lang/qiji-christmas@main/assets/qiji-christmas.mp4';
+const LOCAL_SRC = './assets/qiji-christmas.mp4';
 
 let stage = null;
 let frame = null;
@@ -18,18 +23,37 @@ let running = false;
 let finished = false;
 let duration = 0;
 let sourcePromise = null;
+let wantPlay = false;
+let stallTimer = 0;
 
-/**
- * 把视频挂上去。
- * 视频有 10MB 出头，所以在页面一打开就开始默默下载（用户这时在看圣诞树），
- * 等他点屏幕炸开时，多半已经在本地缓存里，一按就能播。
- */
+/** 本地/局域网直接用同源文件（最快）；公网优先走 CDN，失败再回落到同源。 */
+function isLocalHost() {
+    const h = location.hostname;
+    return h === 'localhost' || h === '127.0.0.1' || h === '' || /^192\.168\.|^10\.|^172\.(1[6-9]|2\d|3[01])\./.test(h);
+}
+
 function loadSource() {
     if (sourcePromise) return sourcePromise;
 
     sourcePromise = (async () => {
         if (!video) return;
-        video.src = './assets/qiji-christmas.mp4';
+
+        if (isLocalHost()) {
+            video.src = LOCAL_SRC;
+            video.load();
+            return;
+        }
+
+        // 先用 HEAD 探一下 CDN，探不通就别让用户干等
+        try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 3500);
+            const res = await fetch(CDN_SRC, { method: 'HEAD', signal: ctrl.signal });
+            clearTimeout(timer);
+            video.src = res.ok ? CDN_SRC : LOCAL_SRC;
+        } catch (err) {
+            video.src = LOCAL_SRC;
+        }
         video.load();
     })();
 
@@ -57,7 +81,33 @@ export function initSlideshow() {
         barEl.style.width = pct.toFixed(1) + '%';
     });
 
+    // 下载/缓冲期间告诉用户在下东西，别让金框干黑着
+    video.addEventListener('progress', reportLoading);
+
+    video.addEventListener('waiting', () => {
+        if (!running || finished) return;
+        // 卡顿要持续一小会儿才提示，避免一帧的抖动就闪出「缓冲中」
+        clearTimeout(stallTimer);
+        stallTimer = setTimeout(() => {
+            if (running && !finished && video.paused === false && video.readyState < 3) {
+                setTip('视频缓冲中…');
+            }
+        }, 900);
+    });
+
+    // 数据够了就起播：用户点得早、网又慢的情况下靠它兜住
+    video.addEventListener('canplay', () => {
+        if (wantPlay && running && !finished) playNow();
+    });
+
+    video.addEventListener('playing', () => {
+        clearTimeout(stallTimer);
+        if (!running || finished) return;
+        setTip('视频播放中 · 播完轻触屏幕回到圣诞树');
+    });
+
     video.addEventListener('ended', () => {
+        wantPlay = false;
         finished = true;
         if (stage) stage.dataset.finished = '1';
         setTip('轻触屏幕，让粒子重新聚成圣诞树');
@@ -76,7 +126,7 @@ export function initSlideshow() {
         if (stage) stage.dataset.finished = '1';
     });
 
-    // 提前开始下载，别等用户点了才开始拉 10MB
+    // 提前开始下载，别等用户点了才开始拉视频
     loadSource();
 }
 
@@ -95,15 +145,15 @@ export async function startSlideshow() {
 
     running = true;
     finished = false;
+    wantPlay = true;
     stage.classList.add('is-on');
     stage.classList.remove('is-fading', 'is-nudge');
     stage.dataset.finished = '0';
-    setTip('视频播放中 · 播完轻触屏幕回到圣诞树');
     if (barEl) barEl.style.width = '0%';
 
     if (!video) return;
 
-    // 第一次炸开时按需把视频源准备好（本地 mp4 或 base64 兜底）
+    setTip('视频加载中…');
     await loadSource();
     if (!video.src) return;
 
@@ -113,6 +163,11 @@ export async function startSlideshow() {
         /* 元数据还没到手时设置 currentTime 会抛错，忽略即可 */
     }
     video.muted = false;
+    playNow();
+}
+
+function playNow() {
+    if (!video) return;
     const playing = video.play();
     if (playing && typeof playing.catch === 'function') {
         playing.catch(() => {
@@ -129,6 +184,7 @@ export async function startSlideshow() {
 export function stopSlideshow() {
     running = false;
     finished = false;
+    wantPlay = false;
     if (stage) {
         stage.classList.remove('is-on', 'is-fading', 'is-nudge');
         stage.dataset.finished = '0';
@@ -152,10 +208,24 @@ export function nudgeSlideshow() {
     stage.classList.add('is-nudge');
     setTimeout(() => stage.classList.remove('is-nudge'), 600);
 
-    // 如果之前被浏览器拦了播放，这一下点击也算手势，再试一次
+    // 如果之前因为没数据没播起来，这一下点击也算手势，再试一次
     if (video && video.paused && !finished) {
-        video.play().catch(() => {});
+        wantPlay = true;
+        playNow();
     }
+}
+
+function reportLoading() {
+    if (!running || finished || !video) return;
+    if (video.readyState >= 3) return; // 已经能播了就不用报进度
+
+    const total = duration || video.duration || 0;
+    if (!total || !video.buffered.length) {
+        setTip('视频加载中…');
+        return;
+    }
+    const pct = Math.min(99, Math.round((video.buffered.end(video.buffered.length - 1) / total) * 100));
+    setTip(`视频加载中 ${pct}%`);
 }
 
 function setTip(text) {
