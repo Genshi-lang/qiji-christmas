@@ -11,7 +11,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-import { CONFIG, STATE } from './config.js?v=20261217l';
+import { CONFIG, STATE } from './config.js?v=20261217u';
 
 export let scene;
 export let camera;

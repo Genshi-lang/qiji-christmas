@@ -2,9 +2,9 @@
  * 单个粒子的行为：在「树形」「散开」「聚焦」三种目标位置之间插值。
  */
 import * as THREE from 'three';
-import { CONFIG, STATE } from './config.js?v=20261217l';
-import { camera, mainGroup, clock } from './scene.js?v=20261217l';
-import { damp } from './utils.js?v=20261217l';
+import { CONFIG, STATE } from './config.js?v=20261217u';
+import { camera, mainGroup, clock } from './scene.js?v=20261217u';
+import { damp } from './utils.js?v=20261217u';
 
 /**
  * 复用的临时对象。
