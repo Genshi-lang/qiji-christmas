@@ -20,8 +20,9 @@ let duration = 0;
 let sourcePromise = null;
 
 /**
- * 把视频挂上去（只在第一次炸开时做）。
- * 视频约 4.9MB，边下边播，所以先给 src 再播，用户在下载过程中已经能看到封面。
+ * 把视频挂上去。
+ * 视频有 10MB 出头，所以在页面一打开就开始默默下载（用户这时在看圣诞树），
+ * 等他点屏幕炸开时，多半已经在本地缓存里，一按就能播。
  */
 function loadSource() {
     if (sourcePromise) return sourcePromise;
@@ -74,6 +75,9 @@ export function initSlideshow() {
         finished = true;
         if (stage) stage.dataset.finished = '1';
     });
+
+    // 提前开始下载，别等用户点了才开始拉 10MB
+    loadSource();
 }
 
 /** 视频是否已经播完（没播完时不允许收拢成树）。 */

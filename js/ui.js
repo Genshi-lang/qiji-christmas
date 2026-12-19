@@ -2,8 +2,8 @@
  * 界面：快捷键、加载遮罩。
  * （「选择照片」按钮已按需求删掉，页面只靠轻触屏幕交互。）
  */
-import { STATE } from './config.js?v=20261217k';
-import { isDemoMode } from './demo.js?v=20261217k';
+import { STATE } from './config.js?v=20261217l';
+import { isDemoMode } from './demo.js?v=20261217l';
 
 export function initUI() {
     window.addEventListener('keydown', onKeyDown);
